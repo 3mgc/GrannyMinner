@@ -283,14 +283,50 @@ function handleLine (raw, config) {
   })
 }
 
-async function askCount (max) {
+async function askCountAndBots (names) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
-  const answer = await new Promise(resolve => rl.question(`¿Cuantos bots quieres iniciar? (1-${max}, Enter=1): `, resolve))
+  const ask = q => new Promise(resolve => rl.question(q, resolve))
+
+  let count = Number.parseInt(process.argv[2], 10)
+  if (Number.isNaN(count)) {
+    const answer = await ask(`¿Cuantos bots quieres iniciar? (1-${names.length}, Enter=1): `)
+    count = answer.trim() === '' ? 1 : Number.parseInt(answer.trim(), 10)
+  }
+  if (Number.isNaN(count) || count < 1) count = 1
+  if (count > names.length) count = names.length
+
+  if (count === names.length) {
+    rl.close()
+    return names.slice()
+  }
+
+  console.log('\nBots disponibles:')
+  names.forEach((name, i) => console.log(`  ${i + 1}) ${name}`))
+  const pick = await ask(`Elige ${count} bot(s) (ej. ${count === 1 ? '4' : '1,4'}) [Enter = primeros ${count}]: `)
   rl.close()
-  let n = answer.trim() === '' ? 1 : Number.parseInt(answer.trim(), 10)
-  if (Number.isNaN(n) || n < 1) n = 1
-  if (n > max) n = max
-  return n
+
+  const trimmed = pick.trim()
+  if (!trimmed) return names.slice(0, count)
+
+  const selected = []
+  const seen = new Set()
+  for (const token of trimmed.split(/[,\s]+/)) {
+    const idx = Number.parseInt(token, 10)
+    if (!Number.isNaN(idx) && idx >= 1 && idx <= names.length && !seen.has(idx)) {
+      seen.add(idx)
+      selected.push(names[idx - 1])
+      if (selected.length === count) break
+    }
+  }
+
+  // Fill any missing slots in order if user entered fewer valid indices
+  for (let i = 0; selected.length < count && i < names.length; i++) {
+    if (!seen.has(i + 1)) {
+      seen.add(i + 1)
+      selected.push(names[i])
+    }
+  }
+  return selected
 }
 
 async function main () {
@@ -299,14 +335,8 @@ async function main () {
     ? config.botNames
     : DEFAULT_NAMES
 
-  let count = Number.parseInt(process.argv[2], 10)
-  if (Number.isNaN(count)) {
-    count = await askCount(names.length)
-  } else {
-    count = Math.min(Math.max(1, count), names.length)
-  }
-
-  const chosen = names.slice(0, count)
+  const chosen = await askCountAndBots(names)
+  const count = chosen.length
   const workerPath = path.join(__dirname, 'granny-worker.js')
 
   // Enter alternate screen buffer for clean TUI if interactive
