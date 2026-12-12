@@ -1,0 +1,6 @@
+node_modules/
+config.json
+viaproxy/
+*.log
+.DS_Store
+Thumbs.db

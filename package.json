@@ -1,0 +1,17 @@
+{
+  "name": "grannyminner",
+  "version": "1.0.0",
+  "description": "Swarm de bots de Mineflayer con TUI para aplanar zonas irregulares en Minecraft (MC 26.3 via ViaProxy)",
+  "main": "granny-swarm.js",
+  "scripts": {
+    "start": "node granny-swarm.js",
+    "single": "node granny-bot.js",
+    "postinstall": "node patch-prismarine.js"
+  },
+  "dependencies": {
+    "mineflayer": "^4.25.0",
+    "mineflayer-pathfinder": "^2.4.5",
+    "mineflayer-tool": "^1.2.0",
+    "vec3": "^0.1.10"
+  }
+}

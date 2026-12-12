@@ -1,0 +1,36 @@
+{
+  "host": "127.0.0.1",
+  "port": 25568,
+  "username": "GrannyDestroyer",
+  "botNames": [
+    "GrannyDestroyer",
+    "GrannyDigger",
+    "GrannyKisser",
+    "GrannyHugger"
+  ],
+  "version": "26.1",
+  "auth": "offline",
+  "owner": "",
+  "silentChat": true,
+  "chatCommands": false,
+  "autoEatThreshold": 14,
+  "minFreeSlots": 3,
+  "craftingTable": null,
+  "defaultMaxHeightAbove": 12,
+  "keepKeywords": [
+    "pickaxe",
+    "shovel",
+    "axe",
+    "sword",
+    "hoe",
+    "bread",
+    "cooked_",
+    "apple",
+    "carrot",
+    "potato",
+    "steak",
+    "torch"
+  ],
+  "polygon": [],
+  "chests": []
+}
