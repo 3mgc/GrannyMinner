@@ -62,7 +62,67 @@ bot._client.write = (name, params) => {
 let isWorking = false
 let isEating = false
 let shouldStop = false
+let sleepOnlyMode = false
+let isTryingToSleep = false
+let sleepCooldownUntil = 0
 let mcData = null
+
+function isNightOrThunder () {
+  if (!bot.time) return false
+  const t = bot.time.timeOfDay
+  const isNight = t >= 12541 && t <= 23458
+  const isThunder = Boolean(bot.isRaining && bot.thunderState > 0)
+  return isNight || isThunder
+}
+
+async function trySleepIfNight () {
+  if (!sleepOnlyMode || isTryingToSleep || !bot.entity || bot.isSleeping) return
+  if (!isNightOrThunder()) return
+  if (Date.now() < sleepCooldownUntil) return
+
+  isTryingToSleep = true
+  try {
+    let bedBlock = null
+    if (config.bed) {
+      const bedPos = new Vec3(config.bed.x, config.bed.y, config.bed.z)
+      if (bot.entity.position.distanceTo(bedPos) > 4) {
+        await moveNear(bedPos, 2, 30000)
+      }
+      bedBlock = bot.blockAt(bedPos)
+      if (!bedBlock || !bedBlock.name.endsWith('_bed')) {
+        bedBlock = bot.findBlock({
+          point: bedPos,
+          maxDistance: 4,
+          matching: b => b.name.endsWith('_bed')
+        })
+      }
+    } else {
+      bedBlock = bot.findBlock({
+        point: bot.entity.position,
+        maxDistance: 16,
+        matching: b => b.name.endsWith('_bed')
+      })
+    }
+
+    if (!bedBlock || !bedBlock.name.endsWith('_bed')) {
+      sleepCooldownUntil = Date.now() + 10000
+      say('No encontre ninguna cama para dormir. Usa: dormir <x> <y> <z>')
+      return
+    }
+
+    if (bot.entity.position.distanceTo(bedBlock.position) > 3.5) {
+      await moveNear(bedBlock.position, 2, 30000)
+    }
+    await bot.lookAt(bedBlock.position.offset(0.5, 0.5, 0.5), false)
+    await bot.sleep(bedBlock)
+    say(`Durmiendo en (${bedBlock.position.x}, ${bedBlock.position.y}, ${bedBlock.position.z})...`)
+  } catch (err) {
+    sleepCooldownUntil = Date.now() + 5000
+    say(`No pude dormir: ${err.message}`)
+  } finally {
+    isTryingToSleep = false
+  }
+}
 
 const BANNED_FOODS = new Set([
   'rotten_flesh',
@@ -799,6 +859,53 @@ async function handleCommand (sender, rawText) {
       break
     }
 
+    case 'dormir':
+    case 'sleep':
+    case 'autodormir': {
+      if (parts.length >= 4) {
+        const x = Number.parseFloat(parts[1])
+        const y = Number.parseFloat(parts[2])
+        const z = Number.parseFloat(parts[3])
+        if (Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z)) {
+          say('Uso: dormir <x> <y> <z> (o sin coords para usar cama guardada/cercana)')
+          break
+        }
+        config.bed = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) }
+        saveCfg()
+      } else if (!config.bed) {
+        const nearbyBed = bot.findBlock({
+          point: bot.entity.position,
+          maxDistance: 16,
+          matching: b => b.name.endsWith('_bed')
+        })
+        if (nearbyBed) {
+          config.bed = { x: nearbyBed.position.x, y: nearbyBed.position.y, z: nearbyBed.position.z }
+          saveCfg()
+        } else {
+          say('No hay cama guardada ni cerca. Usa: dormir <x> <y> <z>')
+          break
+        }
+      }
+
+      // Switch to sleep-only mode: stop flattening
+      shouldStop = true
+      bot.pathfinder.stop()
+      sleepOnlyMode = true
+      sleepCooldownUntil = 0
+      say(`Modo solo dormir ACTIVADO. Cama: (${config.bed.x}, ${config.bed.y}, ${config.bed.z}). Usa "nodormir" para desactivar.`)
+      await trySleepIfNight()
+      break
+    }
+
+    case 'nodormir':
+    case 'despertar':
+      sleepOnlyMode = false
+      if (bot.isSleeping) {
+        try { await bot.wake() } catch (_) {}
+      }
+      say('Modo solo dormir DESACTIVADO.')
+      break
+
     case 'cama':
     case 'spawn': {
       let bedBlock
@@ -987,6 +1094,7 @@ async function handleCommand (sender, rawText) {
     case 'pausa':
     case 'stop':
       shouldStop = true
+      sleepOnlyMode = false
       bot.pathfinder.stop()
       say('Deteniendo...')
       break
@@ -1081,6 +1189,8 @@ function getStatusSnapshot () {
   return {
     connected: Boolean(bot.entity),
     working: isWorking,
+    sleepOnly: sleepOnlyMode,
+    sleeping: Boolean(bot.isSleeping),
     pos,
     food: bot.entity ? (bot.food ?? 0) : 0,
     health: bot.entity ? Math.round(bot.health ?? 0) : 0,
@@ -1099,6 +1209,16 @@ if (onStatus) {
   statusInterval = setInterval(() => onStatus(getStatusSnapshot()), 1000)
 }
 
+const sleepInterval = setInterval(() => {
+  if (sleepOnlyMode && !bot.isSleeping) {
+    trySleepIfNight().catch(() => {})
+  }
+}, 2000)
+
+bot.on('wake', () => {
+  if (sleepOnlyMode) say('Ya amanecio! Esperando la siguiente noche...')
+})
+
 bot.on('health', () => {
   if (!isWorking && bot.food <= (config.autoEatThreshold ?? 14)) {
     tryEatIfHungry().catch(() => {})
@@ -1116,7 +1236,9 @@ bot.on('error', err => emitLog(`[${tag}] [ERROR] ${err.message}`))
 bot.on('end', () => {
   shouldStop = true
   isWorking = false
+  sleepOnlyMode = false
   if (statusInterval) clearInterval(statusInterval)
+  clearInterval(sleepInterval)
   emitLog(`[${tag}] [END] Bot desconectado.`)
   if (onStatus) onStatus(getStatusSnapshot())
 })

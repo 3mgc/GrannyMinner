@@ -16,6 +16,7 @@
   "autoEatThreshold": 14,
   "minFreeSlots": 3,
   "craftingTable": null,
+  "bed": null,
   "defaultMaxHeightAbove": 12,
   "keepKeywords": [
     "pickaxe",

@@ -81,7 +81,11 @@ function renderTUI () {
     const s = w.status
     const col = BOT_COLORS[i % BOT_COLORS.length]
     const state = s.connected
-      ? (s.working ? '\x1b[32mPICANDO\x1b[0m' : '\x1b[36mIDLE   \x1b[0m')
+      ? (s.sleeping
+          ? '\x1b[35mDURM   \x1b[0m'
+          : (s.sleepOnly
+              ? '\x1b[34mZzzWAIT\x1b[0m'
+              : (s.working ? '\x1b[32mPICANDO\x1b[0m' : '\x1b[36mIDLE   \x1b[0m')))
       : '\x1b[31mOFF    \x1b[0m'
     const row =
       `${col}[${i + 1}] ${w.name.padEnd(15)}${RESET} ${state} ` +
@@ -151,6 +155,14 @@ function updateSharedConfig (config, cmdName, parts) {
     const z = Number.parseFloat(parts[3])
     if (!Number.isNaN(x) && !Number.isNaN(y) && !Number.isNaN(z)) {
       config.craftingTable = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) }
+      changed = true
+    }
+  } else if ((cmdName === 'dormir' || cmdName === 'sleep' || cmdName === 'autodormir') && parts.length >= 4) {
+    const x = Number.parseFloat(parts[1])
+    const y = Number.parseFloat(parts[2])
+    const z = Number.parseFloat(parts[3])
+    if (!Number.isNaN(x) && !Number.isNaN(y) && !Number.isNaN(z)) {
+      config.bed = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) }
       changed = true
     }
   }
