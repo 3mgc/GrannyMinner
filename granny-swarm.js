@@ -373,7 +373,7 @@ async function main () {
     })
 
     if (i < chosen.length - 1) {
-      await new Promise(r => setTimeout(r, 1500))
+      await new Promise(r => setTimeout(r, 5500))
     }
   }
 
