@@ -207,11 +207,22 @@ async function craftIronToolIfNeeded (suffix, force = false) {
     if (bot.entity.position.distanceTo(tablePos) > 4) {
       await moveNear(tablePos, 3, 60000)
     }
-    const tableBlock = bot.blockAt(tablePos)
+    let tableBlock = bot.blockAt(tablePos)
     if (!tableBlock || tableBlock.name !== 'crafting_table') {
-      craftCooldownUntil[suffix] = Date.now() + 60000
-      say(`No hay mesa de crafteo en (${tablePos.x}, ${tablePos.y}, ${tablePos.z}).`)
-      return false
+      const seenName = tableBlock ? tableBlock.name : 'null'
+      const nearby = bot.findBlock({
+        point: tablePos,
+        maxDistance: 4,
+        matching: b => b.name === 'crafting_table'
+      })
+      if (nearby) {
+        tableBlock = nearby
+        say(`En (${tablePos.x},${tablePos.y},${tablePos.z}) vi "${seenName}", usando mesa cercana en (${nearby.position.x},${nearby.position.y},${nearby.position.z}).`)
+      } else {
+        craftCooldownUntil[suffix] = Date.now() + 60000
+        say(`No hay mesa de crafteo en (${tablePos.x}, ${tablePos.y}, ${tablePos.z}) (veo "${seenName}").`)
+        return false
+      }
     }
 
     const itemInfo = mcData.itemsByName[spec.name]
