@@ -23,8 +23,8 @@ Swarm de bots de **Mineflayer** (con **TUI** en terminal) para aplanar zonas irr
 ## Instalación
 1. Clona el repo e instala dependencias:
    ```bash
-   git clone https://github.com/<tu-usuario>/grannyminner.git
-   cd grannyminner
+   git clone https://github.com/3mgc/GrannyMinner.git
+   cd GrannyMinner
    npm install
    # o con Yarn en Node 20:
    yarn install --ignore-engines
