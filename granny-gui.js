@@ -67,7 +67,11 @@ const slots = botNames.map((name, i) => ({
   status: makeEmptyStatus()
 }))
 
+const CONNECT_COOLDOWN_MS = 6000
+const CONNECT_WAIT_TIMEOUT_MS = 12000
 let startQueueRunning = false
+let lastConnectAttemptAt = 0
+let lastLaunchedSlot = null
 const startQueue = []
 
 function stripAnsi (str) {
@@ -240,6 +244,9 @@ async function startOrRestartViaProxy (targetHost, targetPort) {
       const clean = stripAnsi(rawLine).trim()
       if (!clean) continue
       try { fs.appendFileSync('/tmp/viaproxy-mc-bot.log', clean + '\n') } catch (_) {}
+      if (clean.includes('[CONNECT]')) {
+        lastConnectAttemptAt = Date.now()
+      }
       if (clean.includes('[SERVER DISCONNECT]') || clean.includes('ERROR') || clean.includes('Exception')) {
         pushLog(`[PROXY] ${clean}`, { kind: 'error' })
       } else if (clean.includes('Binding proxy server')) {
@@ -348,6 +355,8 @@ function launchSingleSlot (slot) {
     stdio: ['ignore', 'ignore', 'pipe', 'ipc']
   })
   slot.child = child
+  lastLaunchedSlot = slot
+  lastConnectAttemptAt = Date.now()
 
   pushLog(`[SWARM] Iniciando [${slot.idx}] ${slot.name}...`, { botIdx: slot.idx })
   scheduleStateBroadcast()
@@ -363,7 +372,11 @@ function launchSingleSlot (slot) {
     if (msg.type === 'log') {
       pushLog(msg.text, { botIdx: msg.text.startsWith('[CHAT]') ? null : slot.idx })
     } else if (msg.type === 'status' && msg.data) {
+      const wasConnected = Boolean(slot.status.connected)
       slot.status = { ...msg.data, starting: !msg.data.connected && Boolean(slot.child) }
+      if (!wasConnected && msg.data.connected) {
+        lastConnectAttemptAt = Date.now()
+      }
       scheduleStateBroadcast()
     } else if (msg.type === 'claim') {
       const currentOwner = claimedBlocks.get(msg.key)
@@ -393,6 +406,23 @@ function launchSingleSlot (slot) {
   })
 }
 
+async function waitForConnectionSlot () {
+  // Wait for the previously launched bot to finish connecting (or exit)
+  if (lastLaunchedSlot) {
+    const deadline = Date.now() + CONNECT_WAIT_TIMEOUT_MS
+    while (!shuttingDown && startQueue.length > 0 && lastLaunchedSlot.child && !lastLaunchedSlot.status.connected && Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 200))
+    }
+  }
+  // Enforce global cooldown since last connection attempt (prevents server connection-throttle)
+  while (!shuttingDown && startQueue.length > 0) {
+    const elapsed = Date.now() - lastConnectAttemptAt
+    const remaining = CONNECT_COOLDOWN_MS - elapsed
+    if (remaining <= 0) break
+    await new Promise(r => setTimeout(r, Math.min(remaining, 250)))
+  }
+}
+
 async function processStartQueue () {
   if (startQueueRunning) return
   startQueueRunning = true
@@ -405,13 +435,23 @@ async function processStartQueue () {
       return
     }
     while (startQueue.length > 0 && !shuttingDown) {
+      if (lastConnectAttemptAt > 0) {
+        const elapsed = Date.now() - lastConnectAttemptAt
+        const stillConnecting = lastLaunchedSlot && lastLaunchedSlot.child && !lastLaunchedSlot.status.connected
+        if (stillConnecting || elapsed < CONNECT_COOLDOWN_MS) {
+          const waitSec = Math.max(1, Math.ceil((CONNECT_COOLDOWN_MS - elapsed) / 1000))
+          const nextSlot = slots[startQueue[0] - 1]
+          if (nextSlot && !stillConnecting) {
+            pushLog(`[SWARM] Esperando ${waitSec}s antes de conectar [${nextSlot.idx}] ${nextSlot.name} (evitar throttle)...`, { botIdx: nextSlot.idx })
+          }
+          await waitForConnectionSlot()
+          if (startQueue.length === 0 || shuttingDown) break
+        }
+      }
       const idx = startQueue.shift()
       const slot = slots[idx - 1]
       if (!slot || (slot.child && slot.child.connected)) continue
       launchSingleSlot(slot)
-      if (startQueue.length > 0) {
-        await new Promise(r => setTimeout(r, 5500))
-      }
     }
   } finally {
     startQueueRunning = false

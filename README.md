@@ -1,10 +1,12 @@
 # grannyminner
 
-Swarm de bots de **Mineflayer** (con **TUI** en terminal) para aplanar zonas irregulares en Minecraft, pensado para correr múltiples bots independientes (1 proceso Node.js por bot) coordinados por IPC y compatibles con **Minecraft 26.3** vía **ViaProxy**.
+Swarm de bots de **Mineflayer** (con **GUI web** y **TUI** en terminal) para aplanar zonas irregulares y automatizar tareas en Minecraft, pensado para correr múltiples bots independientes (1 proceso Node.js por bot) coordinados por IPC y compatibles con **Minecraft 26.3** vía **ViaProxy**.
 
 ## Características
+- **GUI web (`granny-gui.js` + `gui/`)**: panel en navegador (modo por defecto en `./granny.sh`) para prender/apagar bots, cambiar de servidor IP/puerto en vivo, detectar mundos LAN automáticamente, ver estado y logs en tiempo real y enviar comandos.
 - **Multi-bot en procesos separados** (`granny-swarm.js` + `granny-worker.js`): cada bot corre en su propio hilo de Node.js y comparten un registro de bloques reservados (`claimedBlocks`) para que nunca piquen el mismo bloque.
-- **TUI en terminal** (sin dependencias extra): tabla de estado en vivo (`ONLINE`/`PICANDO`/`IDLE`, posición, vida, hambre, herramientas, puntos, cofres, espacios libres), logs por color e historial de comandos (↑/↓).
+- **Conexión anti-throttle**: cola global que espera a que el bot anterior termine de conectar (o salir, máx. 12 s) y respeta un cooldown de **6 s** entre conexiones para evitar kicks de `Connection throttled!` en servidores Paper/Spigot.
+- **TUI en terminal** (sin dependencias extra, `--tui`): tabla de estado en vivo (`ONLINE`/`PICANDO`/`IDLE`, posición, vida, hambre, herramientas, puntos, cofres, espacios libres), logs por color e historial de comandos (↑/↓).
 - **Zonas irregulares (polígonos):** pica únicamente dentro del contorno definido, de arriba hacia abajo, con giro suave de cabeza y chequeo de línea de visión (`canSeeBlock` + raycast).
 - **Gestión de cofres:** vacía el inventario cuando se llena (conservando herramientas, comida y antorchas).
 - **Supervivencia:**
@@ -43,13 +45,20 @@ Swarm de bots de **Mineflayer** (con **TUI** en terminal) para aplanar zonas irr
 ## Uso
 ### Linux / macOS
 ```bash
-./granny.sh <ip> <puerto>
+# Modo GUI web (por defecto; permite cambiar IP/Puerto o elegir mundo LAN desde el panel)
+./granny.sh
+./granny.sh -s <ip> -p <puerto>
+
+# Modo clásico TUI en terminal
+./granny.sh --tui <ip> <puerto>
 ```
 ### Windows (CMD / PowerShell / terminal de VS Code)
 ```cmd
 granny.bat <ip> <puerto>
 ```
-Al iniciar te pregunta cuántos bots quieres levantar (por defecto hasta 4: `GrannyDestroyer`, `GrannyDigger`, `GrannyKisser`, `GrannyHugger`).
+En la GUI puedes elegir qué bots prender individualmente o iniciar todos (por defecto hasta 4: `GrannyDestroyer`, `GrannyDigger`, `GrannyKisser`, `GrannyHugger`). En modo `--tui` te pregunta cuántos y cuáles bots levantar.
+
+> **Nota sobre servidores con `connection-throttle`:** tanto la GUI como la TUI escalonan automáticamente las conexiones (esperan a que conecte el bot anterior + 6 s de cooldown) para que el servidor no desconecte al segundo bot por `Connection throttled!`.
 
 ## Comandos en la TUI
 ### Globales (van a todos los bots)

@@ -445,6 +445,7 @@ async function main () {
     })
 
     child.on('exit', code => {
+      w.exited = true
       w.status.connected = false
       w.status.working = false
       releaseClaimsForBot(botIdx)
@@ -452,7 +453,11 @@ async function main () {
     })
 
     if (i < chosen.length - 1) {
-      await new Promise(r => setTimeout(r, 5500))
+      const deadline = Date.now() + 12000
+      while (!shuttingDown && !w.exited && !w.status.connected && Date.now() < deadline) {
+        await new Promise(r => setTimeout(r, 200))
+      }
+      await new Promise(r => setTimeout(r, 6000))
     }
   }
 
