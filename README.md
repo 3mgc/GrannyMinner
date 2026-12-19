@@ -36,7 +36,25 @@ Swarm de bots de **Mineflayer** (con **GUI web** y **TUI** en terminal) para apl
    ```bash
    cp config.example.json config.json
    ```
-   Edita `config.json` con tus `botNames` y preferencias.
+   Edita `config.json` con tus preferencias.
+
+## Nombres de los bots (cómo cambiarlos)
+Por defecto se usan 4 bots: `GrannyDestroyer`, `GrannyDigger`, `GrannyKisser` y `GrannyHugger`.
+
+Para cambiar sus nombres (o agregar/quitar bots), edita el arreglo `botNames` (y opcionalmente `username` para el modo de un solo bot) en tu archivo **`config.json`**:
+```json
+{
+  "username": "GrannyDestroyer",
+  "botNames": [
+    "GrannyDestroyer",
+    "GrannyDigger",
+    "GrannyKisser",
+    "GrannyHugger"
+  ]
+}
+```
+> Si todavía no tienes `config.json`, cópialo desde `config.example.json`. Este archivo está en `.gitignore`, así que tus nombres personalizados no se subirán a GitHub. Reinicia la GUI/TUI después de guardar para que tome los nuevos nombres.
+*(Los nombres por defecto de respaldo también están definidos en `DEFAULT_NAMES` dentro de `granny-gui.js` y `granny-swarm.js`, pero no necesitas tocar el código si los defines en `config.json`.)*
 3. Descarga `ViaProxy-3.5.0.jar` desde los releases de `ViaVersion/ViaProxy` y guárdalo en:
    ```text
    viaproxy/ViaProxy-3.5.0.jar
