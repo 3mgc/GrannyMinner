@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GrannyMinner — Control de Bots</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">⛏</div>
+        <div>
+          <h1>GrannyMinner</h1>
+          <div class="server-pill" id="server-info">Conectando...</div>
+        </div>
+      </div>
+
+      <form class="server-bar" id="server-form" title="Cambia el servidor o mundo LAN directamente desde aqui">
+        <span class="proxy-dot" id="proxy-dot"></span>
+        <input type="text" id="input-server-host" placeholder="IP / Servidor (ej. 127.0.0.1)" required />
+        <span class="colon">:</span>
+        <input type="number" id="input-server-port" placeholder="Puerto" min="1" max="65535" required />
+        <button class="btn btn-primary btn-sm" type="submit" id="btn-apply-server">Conectar</button>
+        <button class="btn btn-ghost btn-sm" type="button" id="btn-detect-lan" title="Conectar a tu mundo en solitario (Esc -> Abrir en LAN)">🏠 Mundo LAN</button>
+      </form>
+
+      <div class="stats-strip">
+        <div class="stat-chip">
+          <span class="stat-label">Online</span>
+          <span class="stat-val" id="stat-online">0/0</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Activos</span>
+          <span class="stat-val accent-green" id="stat-working">0</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Bloques</span>
+          <span class="stat-val accent-cyan" id="stat-claimed">0</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="btn-start-all">▶ Iniciar todos</button>
+        <button class="btn btn-warn" id="btn-pause-all">⏸ Pausar todos</button>
+        <button class="btn btn-ghost" id="btn-stop-all">■ Detener bots</button>
+        <button class="btn btn-danger" id="btn-shutdown" title="Cierra todos los bots, la GUI y ViaProxy">⏻ Salir</button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <main class="main-grid">
+      <!-- Left Column: Bots & Controls -->
+      <section class="left-col">
+        <!-- Bots Grid -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Swarm de Bots</h2>
+            <span class="hint">Inicia o controla cada bot individualmente</span>
+          </div>
+          <div class="bots-grid" id="bots-grid"></div>
+        </div>
+
+        <!-- Controls Panel -->
+        <div class="panel controls-panel">
+          <div class="panel-header controls-header">
+            <div class="tabs" id="control-tabs">
+              <button class="tab active" data-tab="aplanar">Aplanar</button>
+              <button class="tab" data-tab="tareas">Tareas</button>
+              <button class="tab" data-tab="rutas">Rutas y Bloques</button>
+              <button class="tab" data-tab="base">Base y Chat</button>
+            </div>
+            <div class="target-picker">
+              <label for="action-target">Objetivo:</label>
+              <select id="action-target">
+                <option value="all">Todos los bots</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Tab: Aplanar -->
+          <div class="tab-content active" id="tab-aplanar">
+            <div class="aplanar-layout">
+              <div class="aplanar-forms">
+                <div class="form-card">
+                  <h3>Polígono (<span id="poly-count">0</span> puntos)</h3>
+                  <form class="inline-form" id="form-punto">
+                    <input type="number" name="x" placeholder="X" required />
+                    <input type="number" name="z" placeholder="Z" required />
+                    <button class="btn btn-primary" type="submit">+ Punto</button>
+                  </form>
+                  <div class="btn-row">
+                    <button class="btn btn-ghost" data-cmd="ordenar">Ordenar</button>
+                    <button class="btn btn-danger-soft" data-cmd="limpiar">Limpiar polígono</button>
+                  </div>
+                </div>
+
+                <div class="form-card">
+                  <h3>Ejecutar Aplanado</h3>
+                  <form class="inline-form" id="form-aplanar">
+                    <input type="number" name="y_piso" placeholder="Y piso (ej. 64)" required />
+                    <input type="number" name="y_max" placeholder="Y máx (opcional)" />
+                    <button class="btn btn-primary" type="submit">⛏ Aplanar</button>
+                    <button class="btn btn-ghost" type="button" id="btn-escanear">Escanear</button>
+                  </form>
+                </div>
+              </div>
+
+              <div class="map-box">
+                <div class="map-title">Vista 2D (X / Z)</div>
+                <canvas id="poly-canvas" width="280" height="210"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: Tareas -->
+          <div class="tab-content" id="tab-tareas">
+            <div class="cards-2col">
+              <div class="form-card">
+                <h3>Recolectar material</h3>
+                <form class="inline-form" id="form-recolectar">
+                  <input type="text" name="material" placeholder="arena, madera, hierro..." required />
+                  <input type="number" name="cantidad" placeholder="Cant." class="w-sm" />
+                  <input type="number" name="radio" placeholder="Radio" class="w-sm" />
+                  <button class="btn btn-primary" type="submit">Recolectar</button>
+                </form>
+                <div class="chip-row">
+                  <button class="chip" data-fill-recolectar="arena">arena</button>
+                  <button class="chip" data-fill-recolectar="roble">roble</button>
+                  <button class="chip" data-fill-recolectar="piedra">piedra</button>
+                  <button class="chip" data-fill-recolectar="hierro">hierro</button>
+                  <button class="chip" data-fill-recolectar="tierra">tierra</button>
+                </div>
+              </div>
+
+              <div class="form-card">
+                <h3>Cocinar en hornos</h3>
+                <form class="inline-form" id="form-cocinar">
+                  <input type="text" name="material" placeholder="arena, iron_ore..." required />
+                  <input type="number" name="cantidad" placeholder="Cant." class="w-sm" />
+                  <button class="btn btn-primary" type="submit">🔥 Cocinar</button>
+                </form>
+              </div>
+
+              <div class="form-card">
+                <h3>Granjas, IA y Utilidades</h3>
+                <div class="btn-row wrap">
+                  <button class="btn btn-ghost" data-cmd="miel">🍯 Cosechar miel</button>
+                  <button class="btn btn-ghost" data-cmd="lodo">🟫 Hacer lodo</button>
+                  <button class="btn btn-ghost" data-cmd="depositar">📦 Depositar</button>
+                  <button class="btn btn-ghost" data-cmd="armadura">🥋 Equipar armadura</button>
+                  <button class="btn btn-ghost" data-cmd="defensa">🛡 Defensa ON/OFF</button>
+                  <button class="btn btn-ghost" data-cmd="replantar">🌱 Replantar ON/OFF</button>
+                  <button class="btn btn-ghost" data-cmd="dormir">🌙 Modo dormir</button>
+                  <button class="btn btn-ghost" data-cmd="nodormir">☀ No dormir</button>
+                  <button class="btn btn-ghost" data-cmd="estado">📊 Estado</button>
+                </div>
+              </div>
+
+              <div class="form-card">
+                <h3>Craftear herramienta de hierro</h3>
+                <div class="btn-row">
+                  <button class="btn btn-ghost" data-cmd="craftear pico">⛏ Pico</button>
+                  <button class="btn btn-ghost" data-cmd="craftear pala">🥄 Pala</button>
+                  <button class="btn btn-ghost" data-cmd="craftear hacha">🪓 Hacha</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: Rutas y Bloques -->
+          <div class="tab-content" id="tab-rutas">
+            <div class="cards-2col">
+              <div class="form-card">
+                <h3>Ir a coordenadas</h3>
+                <form class="inline-form" id="form-ir">
+                  <input type="number" name="x" placeholder="X" required />
+                  <input type="number" name="y" placeholder="Y (opc)" />
+                  <input type="number" name="z" placeholder="Z" required />
+                  <button class="btn btn-primary" type="submit">Ir</button>
+                </form>
+              </div>
+
+              <div class="form-card">
+                <h3>Túnel</h3>
+                <form class="grid-form" id="form-tunel">
+                  <input type="number" name="x1" placeholder="X1" required />
+                  <input type="number" name="y1" placeholder="Y1" required />
+                  <input type="number" name="z1" placeholder="Z1" required />
+                  <input type="number" name="x2" placeholder="X2" required />
+                  <input type="number" name="y2" placeholder="Y2" required />
+                  <input type="number" name="z2" placeholder="Z2" required />
+                  <input type="number" name="ancho" placeholder="Ancho" />
+                  <input type="number" name="alto" placeholder="Alto" />
+                  <button class="btn btn-primary" type="submit">Minar túnel</button>
+                </form>
+              </div>
+
+              <div class="form-card">
+                <h3>Colocar Raíles</h3>
+                <form class="grid-form" id="form-railes">
+                  <input type="number" name="x1" placeholder="X1" required />
+                  <input type="number" name="y1" placeholder="Y1" required />
+                  <input type="number" name="z1" placeholder="Z1" required />
+                  <input type="number" name="x2" placeholder="X2" required />
+                  <input type="number" name="y2" placeholder="Y2" required />
+                  <input type="number" name="z2" placeholder="Z2" required />
+                  <input type="number" name="powered" placeholder="Powered c/N" />
+                  <button class="btn btn-primary" type="submit">Poner raíles</button>
+                </form>
+              </div>
+
+              <div class="form-card">
+                <h3>Poner bloque / Plantar</h3>
+                <form class="grid-form" id="form-poner">
+                  <select name="mode">
+                    <option value="poner">poner</option>
+                    <option value="plantar">plantar</option>
+                  </select>
+                  <input type="text" name="bloque" placeholder="arena, caña..." required />
+                  <input type="number" name="x1" placeholder="X1" required />
+                  <input type="number" name="y1" placeholder="Y1" required />
+                  <input type="number" name="z1" placeholder="Z1" required />
+                  <input type="number" name="x2" placeholder="X2" required />
+                  <input type="number" name="y2" placeholder="Y2" required />
+                  <input type="number" name="z2" placeholder="Z2" required />
+                  <button class="btn btn-primary" type="submit">Ejecutar</button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: Base y Chat -->
+          <div class="tab-content" id="tab-base">
+            <div class="cards-2col">
+              <div class="form-card">
+                <h3>Registrar infraestructura</h3>
+                <form class="inline-form" id="form-infra">
+                  <select name="tipo">
+                    <option value="cofre">Cofre</option>
+                    <option value="mesa">Mesa crafteo</option>
+                    <option value="horno">Horno</option>
+                    <option value="panal">Panal</option>
+                    <option value="cama">Cama</option>
+                  </select>
+                  <input type="number" name="x" placeholder="X" required />
+                  <input type="number" name="y" placeholder="Y" required />
+                  <input type="number" name="z" placeholder="Z" required />
+                  <button class="btn btn-primary" type="submit">Guardar</button>
+                </form>
+                <div class="btn-row wrap">
+                  <button class="btn btn-danger-soft" data-cmd="limpiarcofres">Limpiar cofres</button>
+                  <button class="btn btn-danger-soft" data-cmd="limpiarmesa">Limpiar mesa</button>
+                  <button class="btn btn-danger-soft" data-cmd="limpiarhornos">Limpiar hornos</button>
+                  <button class="btn btn-danger-soft" data-cmd="limpiarpanales">Limpiar panales</button>
+                </div>
+              </div>
+
+              <div class="form-card">
+                <h3>Enviar mensaje al chat</h3>
+                <form class="inline-form" id="form-decir">
+                  <input type="text" name="msg" placeholder="Mensaje en el servidor..." required />
+                  <button class="btn btn-primary" type="submit">Enviar</button>
+                </form>
+                <div class="saved-config" id="saved-config"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Live Console -->
+      <section class="right-col">
+        <div class="panel console-panel">
+          <div class="panel-header">
+            <h2>Consola en Vivo</h2>
+            <div class="log-filters" id="log-filters">
+              <button class="chip active" data-filter="all">Todos</button>
+              <button class="chip" data-filter="chat">Chat</button>
+              <button class="chip" data-filter="error">Errores</button>
+              <button class="chip" id="btn-clear-logs" title="Limpiar pantalla">Limpiar</button>
+            </div>
+          </div>
+
+          <div class="log-feed" id="log-feed"></div>
+
+          <form class="console-input-bar" id="console-form">
+            <select id="console-target">
+              <option value="all">TODOS</option>
+            </select>
+            <input
+              type="text"
+              id="console-input"
+              placeholder="Escribe cualquier comando (ej: aplanar 64 75, recolectar arena, pausa)..."
+              autocomplete="off"
+            />
+            <button class="btn btn-primary" type="submit">Enviar</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

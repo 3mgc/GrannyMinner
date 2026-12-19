@@ -85,7 +85,7 @@ function renderTUI () {
           ? '\x1b[35mDURM   \x1b[0m'
           : (s.sleepOnly
               ? '\x1b[34mZzzWAIT\x1b[0m'
-              : (s.working ? '\x1b[32mPICANDO\x1b[0m' : '\x1b[36mIDLE   \x1b[0m')))
+              : (s.working ? `\x1b[32m${String(s.task || 'PICANDO').slice(0, 7).padEnd(7)}\x1b[0m` : '\x1b[36mIDLE   \x1b[0m')))
       : '\x1b[31mOFF    \x1b[0m'
     const row =
       `${col}[${i + 1}] ${w.name.padEnd(15)}${RESET} ${state} ` +
@@ -109,7 +109,7 @@ function renderTUI () {
   // Help + Input bar
   lines.push(
     truncateAnsi(
-      `${DIM}Ej: aplanar 64 75 | punto3 100 200 | 2 ir 10 64 20 | pausa | bots | exit${RESET}`,
+      `${DIM}Ej: recolectar arena | cocinar arena | miel | tunel x1 y1 z1 x2 y2 z2 | railes ... | pausa | exit${RESET}`,
       cols
     )
   )
@@ -164,6 +164,36 @@ function updateSharedConfig (config, cmdName, parts) {
     if (!Number.isNaN(x) && !Number.isNaN(y) && !Number.isNaN(z)) {
       config.bed = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) }
       changed = true
+    }
+  } else if (cmdName === 'limpiarhornos') {
+    config.furnaces = []
+    changed = true
+  } else if (cmdName === 'horno' && parts.length >= 4) {
+    const x = Number.parseFloat(parts[1])
+    const y = Number.parseFloat(parts[2])
+    const z = Number.parseFloat(parts[3])
+    if (!Number.isNaN(x) && !Number.isNaN(y) && !Number.isNaN(z)) {
+      if (!config.furnaces) config.furnaces = []
+      const p = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) }
+      if (!config.furnaces.some(f => f.x === p.x && f.y === p.y && f.z === p.z)) {
+        config.furnaces.push(p)
+        changed = true
+      }
+    }
+  } else if (cmdName === 'limpiarpanales') {
+    config.hives = []
+    changed = true
+  } else if (cmdName === 'panal' && parts.length >= 4) {
+    const x = Number.parseFloat(parts[1])
+    const y = Number.parseFloat(parts[2])
+    const z = Number.parseFloat(parts[3])
+    if (!Number.isNaN(x) && !Number.isNaN(y) && !Number.isNaN(z)) {
+      if (!config.hives) config.hives = []
+      const p = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) }
+      if (!config.hives.some(h => h.x === p.x && h.y === p.y && h.z === p.z)) {
+        config.hives.push(p)
+        changed = true
+      }
     }
   }
   if (changed) saveConfig(config)
@@ -254,6 +284,10 @@ function handleLine (raw, config) {
       pushLog(`[SWARM] No existe el bot #${targetIdx}. Hay ${workers.length} bot(s).`)
       return
     }
+    const singleCmd = cmdText.split(/\s+/)[0].toLowerCase().replace(/^!/, '')
+    if (singleCmd === 'pausa' || singleCmd === 'stop') {
+      releaseClaimsForBot(targetIdx)
+    }
     pushLog(`${DIM}→ [${targetIdx}] ${w.name}:${RESET} ${cmdText}`)
     sendToWorker(w, cmdText)
     return
@@ -261,12 +295,15 @@ function handleLine (raw, config) {
 
   const parts = cmdText.split(/\s+/)
   const cmdName = parts[0].toLowerCase().replace(/^!/, '')
+  if (cmdName === 'pausa' || cmdName === 'stop') {
+    claimedBlocks.clear()
+  }
 
   // Persist global config changes in coordinator so bots stay in sync
   updateSharedConfig(config, cmdName, parts)
 
   // Info-only commands: run once on first online bot
-  if (['escanear', 'ayuda', 'help', 'cofres'].includes(cmdName)) {
+  if (['escanear', 'ayuda', 'help', 'cofres', 'hornos', 'panales'].includes(cmdName)) {
     const firstReady = workers.find(w => w.status.connected) || workers[0]
     if (firstReady) sendToWorker(firstReady, cmdText)
     return
@@ -354,7 +391,7 @@ async function main () {
     const label = `${botIdx}:${name}`
     const col = BOT_COLORS[i % BOT_COLORS.length]
 
-    const child = fork(workerPath, [name, label, i === 0 ? '1' : '0'], {
+    const child = fork(workerPath, [name, label, i === 0 ? '1' : '0', String(botIdx), String(count)], {
       stdio: ['ignore', 'ignore', 'pipe', 'ipc']
     })
 
@@ -418,6 +455,29 @@ async function main () {
       await new Promise(r => setTimeout(r, 5500))
     }
   }
+
+  const peerSyncTimer = setInterval(() => {
+    if (shuttingDown) return
+    const peers = workers
+      .map((w, idx) => ({
+        idx: idx + 1,
+        x: w.status.x,
+        y: w.status.y,
+        z: w.status.z
+      }))
+      .filter(p => Number.isFinite(p.x))
+    const payload = {
+      totalBots: workers.length,
+      peers,
+      claims: Array.from(claimedBlocks.keys())
+    }
+    for (const w of workers) {
+      if (w.child.connected) {
+        try { w.child.send({ type: 'peer_state', data: payload }) } catch (_) {}
+      }
+    }
+  }, 1000)
+  peerSyncTimer.unref()
 
   process.on('SIGINT', cleanupAndExit)
   process.on('SIGTERM', cleanupAndExit)

@@ -5,6 +5,7 @@
   "main": "granny-swarm.js",
   "scripts": {
     "start": "node granny-swarm.js",
+    "gui": "node granny-gui.js",
     "single": "node granny-bot.js",
     "postinstall": "node patch-prismarine.js"
   },

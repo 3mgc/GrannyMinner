@@ -3,6 +3,8 @@ const { createFlattenerBot, loadConfig } = require('./granny-bot')
 const username = process.argv[2]
 const label = process.argv[3] || username
 const logChat = process.argv[4] === '1'
+const botIndex = Number.parseInt(process.argv[5] || '1', 10) || 1
+const totalBots = Number.parseInt(process.argv[6] || '1', 10) || 1
 
 const config = loadConfig()
 let reqCounter = 0
@@ -40,6 +42,8 @@ console.error = (...args) => send({ type: 'log', text: `[ERR] ${args.map(a => ty
 const inst = createFlattenerBot({
   username,
   label,
+  botIndex,
+  totalBots,
   sharedConfig: config,
   logChat,
   claimBlock,
@@ -51,6 +55,11 @@ const inst = createFlattenerBot({
 
 process.on('message', msg => {
   if (!msg || typeof msg !== 'object') return
+
+  if (msg.type === 'peer_state' && msg.data) {
+    inst.updatePeerState(msg.data)
+    return
+  }
 
   if (msg.type === 'claim_ack') {
     const cb = pendingClaims.get(msg.reqId)

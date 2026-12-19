@@ -63,6 +63,17 @@ Al iniciar te pregunta cuántos bots quieres levantar (por defecto hasta 4: `Gra
 - `cama <x> <y> <z>` — da clic derecho en la cama para guardar spawn.
 - `escanear <y_piso> [y_max]` — cuenta bloques por capa dentro del polígono.
 - `aplanar <y_piso> [y_max]` — aplana de arriba hacia abajo (`y_max` hasta `y_piso + 1`).
+- `recolectar <material> [cantidad] [radio]` — recolecta cualquier material (`arena`, `madera`, `roble`, `piedra`, `hierro`, `oro`, `diamante`, `netherita`, o cualquier ID de Minecraft).
+- `minar <diamante|netherita|oro> [cantidad] [n|s|e|o]` — strip-mining inteligente (túnel 1×2 con evasión de lava, puentes en huecos, antorchas en Overworld, validación estricta de tier de pico, armadura de oro y protección anti-Piglin en el Nether).
+- `horno [x y z]` / `hornos` / `limpiarhornos` — registra, lista o borra hornos (si no hay registrados, busca cerca).
+- `cocinar <material> [cantidad]` — funde materiales en hornos usando combustible de inventario/cofres (ej: `cocinar arena` -> cristal).
+- `panal [x y z]` / `panales` / `limpiarpanales` — registra, lista o borra panales/colmenas (si no hay registrados, auto-detecta en 32 bloques).
+- `miel` — cosecha miel de panales con `honey_level=5` usando botellas de cristal (o craftea botellas con cristal) y craftea `honey_block`.
+- `lodo [cantidad]` — llena botellas de agua en un bloque de agua cercano, convierte `dirt` en `mud` (o coloca tierra de cofres), pica el lodo y lo guarda en cofres.
+- `poner <bloque> <x1> <y1> <z1> <x2> <y2> <z2>` — coloca bloques en línea o caja (ej: `poner arena ...`, `poner vidrio ...`).
+- `plantar <cultivo> <x1> <y1> <z1> <x2> <y2> <z2>` — planta cultivos como `caña` (`sugar_cane`) sobre arena/tierra en una línea o zona.
+- `tunel <x1> <y1> <z1> <x2> <y2> <z2> [ancho] [alto]` — mina un túnel/corredor recto o en pendiente para raíles.
+- `railes <x1> <y1> <z1> <x2> <y2> <z2> [cada_powered]` — coloca `rail` (y `powered_rail` cada N bloques) a lo largo de la ruta.
 - `depositar` — vacía el inventario en los cofres.
 - `decir <mensaje>` — envía un mensaje al chat del juego como el bot.
 - `pausa` — detiene la tarea actual.
